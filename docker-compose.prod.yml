@@ -101,10 +101,16 @@ services:
   prometheus:
     image: prom/prometheus:v2.55.1
     restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=1GB
     ports:
       - "9090:9090"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
     depends_on:
       - app
 
@@ -129,6 +135,7 @@ services:
 
   loki:
     image: grafana/loki:3.3.0
+    restart: unless-stopped
     command: -config.file=/etc/loki/loki-config.yml
     volumes:
       - ./monitoring/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
@@ -136,6 +143,7 @@ services:
 
   promtail:
     image: grafana/promtail:3.3.0
+    restart: unless-stopped
     command: -config.file=/etc/promtail/promtail-config.yml
     volumes:
       - ./monitoring/promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
@@ -151,3 +159,4 @@ volumes:
   app-logs:
   grafana-data:
   loki-data:
+  prometheus-data:
