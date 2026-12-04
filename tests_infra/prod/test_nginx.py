@@ -30,3 +30,17 @@ def test_health_endpoint_through_nginx(host):
     )
 
     assert result.rc == 0
+
+
+def test_metrics_endpoint_not_public(host):
+    """Test Nginx does not expose the Prometheus metrics endpoint."""
+    result = host.run(
+        'python3 -c "import urllib.request, urllib.error\n'
+        "try:\n"
+        "    urllib.request.urlopen('https://meetshift.org/metrics', timeout=10)\n"
+        "except urllib.error.HTTPError as error:\n"
+        "    raise SystemExit(0 if error.code == 404 else 1)\n"
+        'raise SystemExit(1)"'
+    )
+
+    assert result.rc == 0
