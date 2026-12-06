@@ -53,13 +53,75 @@ groups:
               refId: C
               type: threshold
 
-        noDataState: NoData
+        # No data means Prometheus has no metrics at all, not that the app is
+        # down. That case is reported by meetshift-monitoring-no-data instead.
+        noDataState: OK
         execErrState: Error
         for: 2m
 
         annotations:
           description: Prometheus has been unable to scrape the Django application for at least 2 minutes.
           summary: MeetShift application is unavailable
+
+        isPaused: false
+
+        notification_settings:
+          receiver: MeetShift Email
+
+      - uid: meetshift-monitoring-no-data
+        title: MeetShift monitoring has no data
+        condition: C
+
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: PBFA97CFB590B2093
+            model:
+              editorMode: code
+              expr: absent(up{job="django", instance="app:8000"})
+              instant: true
+              intervalMs: 1000
+              legendFormat: __auto
+              maxDataPoints: 43200
+              range: false
+              refId: A
+
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+
+        # absent() returns an empty result while metrics exist, which is healthy.
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+
+        annotations:
+          description: Prometheus is running but has no metrics for the Django application. The site itself may still be up. Check that the prometheus container is scraping app:8000 and that the server has free disk space (df -h).
+          summary: MeetShift monitoring is broken, not necessarily the site
 
         isPaused: false
 
