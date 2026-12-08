@@ -1,8 +1,10 @@
 server:
   http_listen_port: 9080
 
+# Keep read positions on a volume. In /tmp they were lost on every restart and
+# Promtail re-sent all Docker logs to Loki from the beginning.
 positions:
-  filename: /tmp/positions.yaml
+  filename: /promtail/positions.yaml
 
 clients:
   - url: http://loki:3100/loki/api/v1/push
@@ -14,6 +16,11 @@ scrape_configs:
         refresh_interval: 5s
 
     relabel_configs:
+      # Don't ship Loki's and Promtail's own logs to Loki: that loop fed Loki
+      # its own output and helped fill the disk.
+      - source_labels: ['__meta_docker_container_label_com_docker_compose_service']
+        regex: 'loki|promtail'
+        action: drop
       - source_labels: ['__meta_docker_container_name']
         target_label: 'container'
         regex: '/(.*)'
