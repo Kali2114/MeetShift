@@ -1,6 +1,15 @@
+# Cap Docker's json-file logs per container (3 x 10 MB). Without this they
+# grow forever under /var/lib/docker/containers and filled the 20 GB disk.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   app:
     image: kali2114/meetshift:${IMAGE_TAG:-latest}
+    logging: *default-logging
     restart: unless-stopped
     command: >
       sh -c "
@@ -36,6 +45,7 @@ services:
 
   db:
     image: postgres:16.2-alpine3.19
+    logging: *default-logging
     restart: unless-stopped
     volumes:
       - prod-db-data:/var/lib/postgresql/data
@@ -51,10 +61,12 @@ services:
 
   redis:
     image: redis:7-alpine
+    logging: *default-logging
     restart: unless-stopped
 
   celery:
     image: kali2114/meetshift:${IMAGE_TAG:-latest}
+    logging: *default-logging
     restart: unless-stopped
     command: celery -A config worker -l info
     healthcheck:
@@ -86,6 +98,7 @@ services:
 
   nginx:
     image: nginx:1.27-alpine
+    logging: *default-logging
     restart: unless-stopped
     ports:
       - "80:80"
@@ -100,9 +113,15 @@ services:
 
   prometheus:
     image: prom/prometheus:v2.55.1
+    logging: *default-logging
     restart: unless-stopped
     ports:
       - "9090:9090"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=1GB
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     depends_on:
@@ -110,6 +129,7 @@ services:
 
   grafana:
     image: grafana/grafana:11.3.0
+    logging: *default-logging
     restart: unless-stopped
     ports:
       - "3000:3000"
@@ -129,6 +149,10 @@ services:
 
   loki:
     image: grafana/loki:3.3.0
+    logging: *default-logging
+    restart: unless-stopped
+    # Loki burned CPU above the t3.small baseline for weeks; cap it.
+    cpus: 0.5
     command: -config.file=/etc/loki/loki-config.yml
     volumes:
       - ./monitoring/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
@@ -136,11 +160,15 @@ services:
 
   promtail:
     image: grafana/promtail:3.3.0
+    logging: *default-logging
+    restart: unless-stopped
+    cpus: 0.25
     command: -config.file=/etc/promtail/promtail-config.yml
     volumes:
       - ./monitoring/promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
       - /var/lib/docker/containers:/var/lib/docker/containers:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
+      - promtail-data:/promtail
     depends_on:
       - loki
 
@@ -151,3 +179,4 @@ volumes:
   app-logs:
   grafana-data:
   loki-data:
+  promtail-data:

@@ -24,3 +24,13 @@ schema_config:
 storage_config:
   filesystem:
     directory: /loki/chunks
+
+# Keep logs for 7 days. Loki keeps everything forever by default, which
+# helped fill the server disk. The compactor deletes chunks past the limit.
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+
+limits_config:
+  retention_period: 168h

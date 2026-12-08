@@ -182,6 +182,10 @@ LOG_DIR = BASE_DIR / "logs"
 
 IS_CI = os.environ.get("GITHUB_ACTIONS") == "true"
 
+# Rotate log files so they cannot fill the disk: at most 4 x 10 MB each.
+LOG_FILE_MAX_BYTES = 10 * 1024 * 1024
+LOG_FILE_BACKUP_COUNT = 3
+
 BASE_HANDLERS = {
     "console": {
         "class": "logging.StreamHandler",
@@ -191,13 +195,17 @@ BASE_HANDLERS = {
 
 FILE_HANDLERS = {
     "file": {
-        "class": "logging.FileHandler",
+        "class": "logging.handlers.RotatingFileHandler",
         "filename": LOG_DIR / "meetshift.log",
+        "maxBytes": LOG_FILE_MAX_BYTES,
+        "backupCount": LOG_FILE_BACKUP_COUNT,
         "formatter": "verbose",
     },
     "errors_file": {
-        "class": "logging.FileHandler",
+        "class": "logging.handlers.RotatingFileHandler",
         "filename": LOG_DIR / "errors.log",
+        "maxBytes": LOG_FILE_MAX_BYTES,
+        "backupCount": LOG_FILE_BACKUP_COUNT,
         "formatter": "verbose",
         "level": "ERROR",
     },
